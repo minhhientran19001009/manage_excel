@@ -29,9 +29,16 @@ SYSTEM_CONFIG_ENCRYPTION_KEY = _required('SYSTEM_CONFIG_ENCRYPTION_KEY')
 if len(SYSTEM_CONFIG_ENCRYPTION_KEY) < 32:
     raise ImproperlyConfigured('SYSTEM_CONFIG_ENCRYPTION_KEY phải có ít nhất 32 ký tự.')
 
-ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[])
-if not ALLOWED_HOSTS:
+PUBLIC_ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[])
+if not PUBLIC_ALLOWED_HOSTS:
     raise ImproperlyConfigured('ALLOWED_HOSTS phải chứa domain production.')
+# Hai host này chỉ phục vụ health check bên trong container; backend không được
+# publish trực tiếp ra Internet trong docker-compose.production.yml.
+ALLOWED_HOSTS = list(dict.fromkeys([
+    *PUBLIC_ALLOWED_HOSTS,
+    'localhost',
+    '127.0.0.1',
+]))
 
 FRONTEND_URL = _required('FRONTEND_URL').rstrip('/')
 CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[FRONTEND_URL])
