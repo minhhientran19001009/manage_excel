@@ -1,0 +1,21 @@
+FROM node:20-alpine AS frontend-builder
+
+WORKDIR /build
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+
+COPY frontend/ ./
+
+# API được reverse proxy cùng origin, nhờ đó session/CSRF cookie không phải
+# đi qua CORS giữa hai domain khác nhau.
+ARG VITE_API_URL=/api
+ENV VITE_API_URL=${VITE_API_URL}
+RUN npm run build
+
+FROM nginx:1.27-alpine
+
+COPY gateway/nginx.production.conf /etc/nginx/nginx.conf
+COPY --from=frontend-builder /build/dist /usr/share/nginx/html
+
+EXPOSE 80

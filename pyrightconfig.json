@@ -1,0 +1,16 @@
+{
+  "executionEnvironments": [
+    {
+      "root": "backend",
+      "extraPaths": [
+        "."
+      ]
+    }
+  ],
+  "extraPaths": [
+    "./backend"
+  ],
+  "reportMissingTypeStubs": false,
+  "reportAttributeAccessIssue": "none",
+  "reportGeneralTypeIssues": "none"
+}
