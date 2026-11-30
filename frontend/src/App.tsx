@@ -49,6 +49,7 @@ import { api, BASE_URL } from './api';
 import ReportsView from './views/ReportsView';
 import ReportBatchDetailView from './views/ReportBatchDetailView';
 import DocumentsView from './views/DocumentsView';
+import GoogleSignInButton from './components/GoogleSignInButton';
 import PendingAssignmentsPopup from './components/PendingAssignmentsPopup';
 import SystemSettingsView from './views/SystemSettingsView';
 import { getBatchStatusMeta, getBatchCounts } from './utils/batchStatus';
@@ -545,9 +546,6 @@ function LoginView() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [googleClientId, setGoogleClientId] = useState<string | null>(null);
-  const googleButtonRef = React.useRef<HTMLDivElement>(null);
-  const renderedGoogleClientId = React.useRef<string | null>(null);
   
   const navigate = useNavigate();
   const location = useLocation();
@@ -560,76 +558,21 @@ function LoginView() {
     }
   }, [user, navigate, from]);
 
-  useEffect(() => {
-    api.get('/auth/google/config/')
-      .then((config) => setGoogleClientId(config.enabled ? config.client_id : ''))
-      .catch(() => setGoogleClientId(''));
-  }, []);
-
-  useEffect(() => {
-    if (!googleClientId) return;
-
-    const renderGoogleButton = () => {
-      const google = (window as any).google;
-      const buttonHost = googleButtonRef.current;
-      if (!google?.accounts?.id || !buttonHost) return;
-
-      // GIS can fire the script load callback more than once in development
-      // (React StrictMode also replays effects). Do not tear down and recreate
-      // the iframe: doing so is the visible "jump" users see on the button.
-      if (renderedGoogleClientId.current === googleClientId && buttonHost.childElementCount > 0) {
-        return;
-      }
-
-      google.accounts.id.initialize({
-        client_id: googleClientId,
-        callback: async (response: { credential?: string }) => {
-          if (!response.credential) {
-            setError('Google không trả về thông tin đăng nhập hợp lệ.');
-            return;
-          }
-          setError('');
-          setSubmitting(true);
-          try {
-            await googleLogin(response.credential);
-          } catch (err: any) {
-            setError(err.message || 'Đăng nhập bằng Google thất bại.');
-          } finally {
-            setSubmitting(false);
-          }
-        },
-      });
-      buttonHost.replaceChildren();
-      google.accounts.id.renderButton(buttonHost, {
-        type: 'standard',
-        theme: 'outline',
-        size: 'large',
-        text: 'signin_with',
-        shape: 'rectangular',
-        logo_alignment: 'left',
-        width: 360,
-        locale: 'vi',
-      });
-      renderedGoogleClientId.current = googleClientId;
-    };
-
-    if ((window as any).google?.accounts?.id) {
-      renderGoogleButton();
+  const handleGoogleCredential = useCallback(async (credential?: string) => {
+    if (!credential) {
+      setError('Google không trả về thông tin đăng nhập hợp lệ.');
       return;
     }
-
-    let script = document.querySelector<HTMLScriptElement>('script[data-google-identity]');
-    if (!script) {
-      script = document.createElement('script');
-      script.src = 'https://accounts.google.com/gsi/client?hl=vi';
-      script.async = true;
-      script.defer = true;
-      script.dataset.googleIdentity = 'true';
-      document.head.appendChild(script);
+    setError('');
+    setSubmitting(true);
+    try {
+      await googleLogin(credential);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Đăng nhập bằng Google thất bại.');
+    } finally {
+      setSubmitting(false);
     }
-    script.addEventListener('load', renderGoogleButton);
-    return () => script?.removeEventListener('load', renderGoogleButton);
-  }, [googleClientId, googleLogin]);
+  }, [googleLogin]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -663,24 +606,7 @@ function LoginView() {
           <div style={{ fontSize: '14px', fontWeight: 600, textAlign: 'center', marginBottom: '12px' }}>
             Đăng nhập bằng tài khoản Google đã được cấp quyền
           </div>
-          <div className="google-signin-slot">
-            {googleClientId !== '' ? (
-              <div className="google-signin-stage">
-                {/* Static shell prevents Google iframe font/layout changes from
-                    being visible. The transparent iframe above it still handles
-                    the click and returns the credential. */}
-                <div className="google-signin-visual" aria-hidden="true">
-                  <span className="google-logo" aria-hidden="true">G</span>
-                  <span>Đăng nhập bằng Google</span>
-                </div>
-                {googleClientId && <div ref={googleButtonRef} className="google-signin-host" />}
-              </div>
-            ) : (
-              <div className="login-alert" style={{ marginBottom: 0 }}>
-                Đăng nhập Google chưa được cấu hình. Vui lòng liên hệ quản trị viên.
-              </div>
-            )}
-          </div>
+          <GoogleSignInButton onCredential={handleGoogleCredential} />
           <div style={{ marginTop: '10px', color: 'var(--text-muted)', fontSize: '12px', textAlign: 'center', lineHeight: 1.5 }}>
             Hãy chọn đúng email đã được khai báo trong danh sách tài khoản hệ thống.
           </div>
